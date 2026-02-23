@@ -1,0 +1,1402 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>SalaryOS — Management System</title>
+<link href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=Syne:wght@400;600;700;800&family=DM+Sans:ital,wght@0,300;0,400;0,500;1,400&display=swap" rel="stylesheet">
+<style>
+  /* ── Reset & Variables ───────────────────────────────────────── */
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  :root {
+    --bg:       #0a0b10;
+    --surface:  #12141c;
+    --card:     #181b26;
+    --border:   #252836;
+    --accent:   #f0b429;
+    --accent2:  #3ecf8e;
+    --accent3:  #5b7cf6;
+    --danger:   #f45b69;
+    --text:     #e8eaf0;
+    --muted:    #7a7f9a;
+    --font-head: 'Syne', sans-serif;
+    --font-body: 'DM Sans', sans-serif;
+    --font-mono: 'DM Mono', monospace;
+    --radius:   10px;
+    --shadow:   0 4px 24px rgba(0,0,0,.45);
+  }
+
+  html { scroll-behavior: smooth; }
+  body {
+    font-family: var(--font-body);
+    background: var(--bg);
+    color: var(--text);
+    min-height: 100vh;
+    display: flex;
+    overflow-x: hidden;
+  }
+
+  /* ── Sidebar ─────────────────────────────────────────────────── */
+  .sidebar {
+    width: 230px;
+    min-height: 100vh;
+    background: var(--surface);
+    border-right: 1px solid var(--border);
+    display: flex;
+    flex-direction: column;
+    position: fixed;
+    top: 0; left: 0; bottom: 0;
+    z-index: 100;
+  }
+  .sidebar-logo {
+    padding: 28px 22px 20px;
+    border-bottom: 1px solid var(--border);
+  }
+  .sidebar-logo .brand {
+    font-family: var(--font-head);
+    font-size: 1.35rem;
+    font-weight: 800;
+    letter-spacing: -.02em;
+    color: var(--accent);
+  }
+  .sidebar-logo .sub { font-size: .72rem; color: var(--muted); margin-top: 2px; }
+
+  .nav { flex: 1; padding: 16px 0; overflow-y: auto; }
+  .nav-section { padding: 8px 22px 4px; font-size: .67rem; color: var(--muted); letter-spacing: .1em; text-transform: uppercase; }
+  .nav-item {
+    display: flex; align-items: center; gap: 10px;
+    padding: 10px 22px;
+    cursor: pointer;
+    font-size: .875rem;
+    color: var(--muted);
+    border-left: 3px solid transparent;
+    transition: all .15s;
+    user-select: none;
+  }
+  .nav-item:hover { color: var(--text); background: rgba(255,255,255,.03); }
+  .nav-item.active {
+    color: var(--accent);
+    border-left-color: var(--accent);
+    background: rgba(240,180,41,.07);
+  }
+  .nav-item .icon { font-size: 1rem; width: 20px; text-align: center; }
+
+  .sidebar-footer {
+    padding: 16px 22px;
+    border-top: 1px solid var(--border);
+    font-size: .78rem;
+    color: var(--muted);
+  }
+
+  /* ── Main ────────────────────────────────────────────────────── */
+  .main {
+    margin-left: 230px;
+    flex: 1;
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+  }
+
+  .topbar {
+    position: sticky; top: 0; z-index: 50;
+    background: rgba(10,11,16,.85);
+    backdrop-filter: blur(16px);
+    border-bottom: 1px solid var(--border);
+    padding: 0 32px;
+    height: 60px;
+    display: flex; align-items: center; justify-content: space-between;
+  }
+  .topbar-title {
+    font-family: var(--font-head);
+    font-size: 1rem;
+    font-weight: 700;
+    color: var(--text);
+  }
+  .topbar-actions { display: flex; gap: 10px; align-items: center; }
+  .badge {
+    display: inline-flex; align-items: center;
+    padding: 3px 10px;
+    border-radius: 20px;
+    font-size: .72rem;
+    font-family: var(--font-mono);
+    font-weight: 500;
+  }
+  .badge-success { background: rgba(62,207,142,.15); color: var(--accent2); }
+  .badge-warn    { background: rgba(240,180,41,.15);  color: var(--accent); }
+  .badge-danger  { background: rgba(244,91,105,.15);  color: var(--danger); }
+  .badge-info    { background: rgba(91,124,246,.15);  color: var(--accent3); }
+
+  .content { flex: 1; padding: 32px; }
+
+  /* ── Sections ─────────────────────────────────────────────────── */
+  .section { display: none; }
+  .section.active { display: block; animation: fadeIn .25s ease; }
+  @keyframes fadeIn { from { opacity:0; transform: translateY(8px); } to { opacity:1; transform: none; } }
+
+  /* ── Stats Grid ──────────────────────────────────────────────── */
+  .stats-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
+    gap: 16px;
+    margin-bottom: 28px;
+  }
+  .stat-card {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 20px 22px;
+    position: relative;
+    overflow: hidden;
+    transition: border-color .2s;
+  }
+  .stat-card:hover { border-color: var(--accent); }
+  .stat-card::before {
+    content: '';
+    position: absolute;
+    top: -30px; right: -30px;
+    width: 80px; height: 80px;
+    border-radius: 50%;
+    background: var(--accent-bg, rgba(240,180,41,.08));
+  }
+  .stat-card .label { font-size: .75rem; color: var(--muted); margin-bottom: 8px; text-transform: uppercase; letter-spacing: .06em; }
+  .stat-card .value { font-family: var(--font-head); font-size: 1.6rem; font-weight: 800; }
+  .stat-card .delta { font-size: .72rem; margin-top: 4px; }
+
+  /* ── Cards & Tables ──────────────────────────────────────────── */
+  .card {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    overflow: hidden;
+    margin-bottom: 24px;
+  }
+  .card-header {
+    padding: 16px 22px;
+    border-bottom: 1px solid var(--border);
+    display: flex; align-items: center; justify-content: space-between;
+  }
+  .card-header h3 {
+    font-family: var(--font-head);
+    font-size: .95rem;
+    font-weight: 700;
+  }
+  .card-body { padding: 20px 22px; }
+
+  table { width: 100%; border-collapse: collapse; }
+  th {
+    padding: 10px 14px;
+    text-align: left;
+    font-size: .7rem;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: .08em;
+    color: var(--muted);
+    border-bottom: 1px solid var(--border);
+  }
+  td {
+    padding: 12px 14px;
+    font-size: .85rem;
+    border-bottom: 1px solid rgba(37,40,54,.6);
+    vertical-align: middle;
+  }
+  tr:last-child td { border-bottom: none; }
+  tr:hover td { background: rgba(255,255,255,.02); }
+
+  .emp-avatar {
+    width: 30px; height: 30px;
+    border-radius: 50%;
+    display: inline-flex; align-items: center; justify-content: center;
+    font-size: .72rem; font-weight: 700;
+    margin-right: 10px;
+    flex-shrink: 0;
+  }
+  .emp-row { display: flex; align-items: center; }
+
+  /* ── Buttons ─────────────────────────────────────────────────── */
+  .btn {
+    display: inline-flex; align-items: center; gap: 7px;
+    padding: 8px 16px;
+    border-radius: 8px;
+    font-size: .83rem;
+    font-weight: 500;
+    cursor: pointer;
+    border: none;
+    transition: all .15s;
+  }
+  .btn-primary { background: var(--accent); color: #0a0b10; }
+  .btn-primary:hover { background: #f5c84a; transform: translateY(-1px); }
+  .btn-ghost { background: transparent; color: var(--muted); border: 1px solid var(--border); }
+  .btn-ghost:hover { color: var(--text); border-color: var(--muted); }
+  .btn-success { background: rgba(62,207,142,.15); color: var(--accent2); border: 1px solid rgba(62,207,142,.25); }
+  .btn-danger  { background: rgba(244,91,105,.15); color: var(--danger); border: 1px solid rgba(244,91,105,.25); }
+  .btn-sm { padding: 5px 11px; font-size: .78rem; }
+
+  /* ── Form ────────────────────────────────────────────────────── */
+  .form-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 18px; }
+  .form-group { display: flex; flex-direction: column; gap: 6px; }
+  .form-group.full { grid-column: 1/-1; }
+  label { font-size: .78rem; color: var(--muted); }
+  input, select, textarea {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    color: var(--text);
+    padding: 9px 13px;
+    font-size: .875rem;
+    font-family: var(--font-body);
+    outline: none;
+    transition: border-color .15s;
+  }
+  input:focus, select:focus, textarea:focus { border-color: var(--accent3); }
+  select option { background: var(--surface); }
+
+  /* ── Modal ───────────────────────────────────────────────────── */
+  .modal-overlay {
+    display: none;
+    position: fixed; inset: 0;
+    background: rgba(0,0,0,.7);
+    z-index: 200;
+    align-items: center; justify-content: center;
+  }
+  .modal-overlay.open { display: flex; animation: fadeIn .2s ease; }
+  .modal {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 14px;
+    width: min(560px, 95vw);
+    max-height: 90vh;
+    overflow-y: auto;
+    box-shadow: var(--shadow);
+  }
+  .modal-head {
+    padding: 20px 24px;
+    border-bottom: 1px solid var(--border);
+    display: flex; align-items: center; justify-content: space-between;
+  }
+  .modal-head h2 { font-family: var(--font-head); font-size: 1.05rem; font-weight: 700; }
+  .modal-body { padding: 24px; }
+  .modal-foot { padding: 16px 24px; border-top: 1px solid var(--border); display: flex; gap: 10px; justify-content: flex-end; }
+
+  /* ── Payslip ─────────────────────────────────────────────────── */
+  .payslip {
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 0;
+    overflow: hidden;
+    font-size: .85rem;
+  }
+  .payslip-header {
+    background: linear-gradient(135deg, #1a1d2e 0%, #12141c 100%);
+    padding: 24px 28px;
+    border-bottom: 2px solid var(--accent);
+    display: flex; justify-content: space-between; align-items: center;
+  }
+  .payslip-header .company { font-family: var(--font-head); font-size: 1.3rem; font-weight: 800; color: var(--accent); }
+  .payslip-cols { display: grid; grid-template-columns: 1fr 1fr; gap: 0; }
+  .payslip-col { padding: 20px 28px; }
+  .payslip-col:first-child { border-right: 1px solid var(--border); }
+  .payslip-row { display: flex; justify-content: space-between; padding: 6px 0; border-bottom: 1px dashed rgba(37,40,54,.5); }
+  .payslip-row:last-child { border-bottom: none; }
+  .payslip-total {
+    padding: 16px 28px;
+    background: rgba(240,180,41,.06);
+    border-top: 1px solid var(--accent);
+    display: flex; justify-content: space-between; align-items: center;
+  }
+  .payslip-total .net-label { font-family: var(--font-head); font-size: 1rem; font-weight: 700; }
+  .payslip-total .net-amount { font-family: var(--font-head); font-size: 1.4rem; font-weight: 800; color: var(--accent2); }
+
+  /* ── Charts ─────────────────────────────────────────────────── */
+  .chart-bar-row { display: flex; align-items: center; gap: 12px; margin-bottom: 12px; }
+  .chart-bar-label { width: 110px; font-size: .8rem; color: var(--muted); text-align: right; flex-shrink: 0; }
+  .chart-bar-track { flex: 1; height: 24px; background: var(--surface); border-radius: 4px; overflow: hidden; }
+  .chart-bar-fill { height: 100%; border-radius: 4px; transition: width .6s cubic-bezier(.25,.46,.45,.94); display: flex; align-items: center; padding-left: 8px; font-size: .72rem; font-weight: 600; color: rgba(0,0,0,.7); }
+  .chart-bar-val { width: 80px; font-size: .8rem; font-family: var(--font-mono); color: var(--text); }
+
+  /* ── Audit Log ───────────────────────────────────────────────── */
+  .log-entry {
+    display: flex; gap: 14px; padding: 12px 0;
+    border-bottom: 1px solid rgba(37,40,54,.6);
+  }
+  .log-entry:last-child { border-bottom: none; }
+  .log-dot { width: 8px; height: 8px; border-radius: 50%; margin-top: 5px; flex-shrink: 0; }
+  .log-content { flex: 1; }
+  .log-event { font-size: .82rem; font-weight: 500; margin-bottom: 2px; }
+  .log-detail { font-size: .76rem; color: var(--muted); }
+  .log-time { font-size: .72rem; color: var(--muted); font-family: var(--font-mono); white-space: nowrap; }
+
+  /* ── Responsive ───────────────────────────────────────────────── */
+  @media (max-width: 900px) {
+    .sidebar { width: 60px; }
+    .sidebar-logo .brand, .sidebar-logo .sub, .nav-item span, .nav-section, .sidebar-footer { display: none; }
+    .nav-item { justify-content: center; padding: 12px; }
+    .main { margin-left: 60px; }
+    .form-grid { grid-template-columns: 1fr; }
+    .payslip-cols { grid-template-columns: 1fr; }
+  }
+</style>
+</head>
+<body>
+
+<!-- ── SIDEBAR ───────────────────────────────────────────────────── -->
+<aside class="sidebar">
+  <div class="sidebar-logo">
+    <div class="brand">SalaryOS</div>
+    <div class="sub">v2.0 · Database Edition</div>
+  </div>
+  <nav class="nav">
+    <div class="nav-section">Overview</div>
+    <div class="nav-item active" onclick="navigate('dashboard')">
+      <span class="icon">◈</span><span>Dashboard</span>
+    </div>
+
+    <div class="nav-section">People</div>
+    <div class="nav-item" onclick="navigate('employees')">
+      <span class="icon">👤</span><span>Employees</span>
+    </div>
+    <div class="nav-item" onclick="navigate('departments')">
+      <span class="icon">🏢</span><span>Departments</span>
+    </div>
+
+    <div class="nav-section">Payroll</div>
+    <div class="nav-item" onclick="navigate('salary')">
+      <span class="icon">💰</span><span>Salary Structures</span>
+    </div>
+    <div class="nav-item" onclick="navigate('payroll')">
+      <span class="icon">📄</span><span>Monthly Payroll</span>
+    </div>
+    <div class="nav-item" onclick="navigate('payslip')">
+      <span class="icon">🧾</span><span>Payslip</span>
+    </div>
+
+    <div class="nav-section">Time & Leave</div>
+    <div class="nav-item" onclick="navigate('attendance')">
+      <span class="icon">📅</span><span>Attendance</span>
+    </div>
+    <div class="nav-item" onclick="navigate('leaves')">
+      <span class="icon">🌿</span><span>Leave Requests</span>
+    </div>
+
+    <div class="nav-section">Analytics</div>
+    <div class="nav-item" onclick="navigate('reports')">
+      <span class="icon">📊</span><span>Reports</span>
+    </div>
+    <div class="nav-item" onclick="navigate('audit')">
+      <span class="icon">🔍</span><span>Audit Log</span>
+    </div>
+  </nav>
+  <div class="sidebar-footer">MySQL · Flask · JS</div>
+</aside>
+
+<!-- ── MAIN ───────────────────────────────────────────────────────── -->
+<main class="main">
+  <header class="topbar">
+    <div class="topbar-title" id="page-title">Dashboard</div>
+    <div class="topbar-actions">
+      <span class="badge badge-success">● Live</span>
+      <span class="badge badge-info" id="current-month"></span>
+    </div>
+  </header>
+
+  <div class="content">
+
+    <!-- ── DASHBOARD ───────────────────────────────────────────── -->
+    <section class="section active" id="section-dashboard">
+      <div class="stats-grid">
+        <div class="stat-card" style="--accent-bg: rgba(240,180,41,.08)">
+          <div class="label">Total Employees</div>
+          <div class="value" style="color: var(--accent)" id="stat-emp">24</div>
+          <div class="delta" style="color: var(--accent2)">↑ 2 this month</div>
+        </div>
+        <div class="stat-card" style="--accent-bg: rgba(62,207,142,.08)">
+          <div class="label">Monthly Payout</div>
+          <div class="value" style="color: var(--accent2)" id="stat-payout">₹14.8L</div>
+          <div class="delta" style="color: var(--muted)">All departments</div>
+        </div>
+        <div class="stat-card" style="--accent-bg: rgba(91,124,246,.08)">
+          <div class="label">Departments</div>
+          <div class="value" style="color: var(--accent3)" id="stat-dept">5</div>
+          <div class="delta" style="color: var(--muted)">Active units</div>
+        </div>
+        <div class="stat-card" style="--accent-bg: rgba(244,91,105,.08)">
+          <div class="label">Pending Leaves</div>
+          <div class="value" style="color: var(--danger)" id="stat-leaves">3</div>
+          <div class="delta" style="color: var(--danger)">Awaiting approval</div>
+        </div>
+      </div>
+
+      <div style="display: grid; grid-template-columns: 1.5fr 1fr; gap: 20px;">
+        <div class="card">
+          <div class="card-header">
+            <h3>Department Salary Distribution</h3>
+            <span class="badge badge-info">Current Month</span>
+          </div>
+          <div class="card-body" id="dept-chart"></div>
+        </div>
+        <div class="card">
+          <div class="card-header">
+            <h3>Recent Activity</h3>
+            <span class="badge badge-warn">Live</span>
+          </div>
+          <div class="card-body" id="activity-feed" style="max-height: 300px; overflow-y: auto;"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ── EMPLOYEES ────────────────────────────────────────────── -->
+    <section class="section" id="section-employees">
+      <div class="card">
+        <div class="card-header">
+          <h3>Employee Directory</h3>
+          <button class="btn btn-primary btn-sm" onclick="openModal('modal-add-emp')">+ Add Employee</button>
+        </div>
+        <div class="card-body" style="padding: 0;">
+          <table id="emp-table">
+            <thead>
+              <tr>
+                <th>Employee</th><th>Department</th><th>Designation</th>
+                <th>Grade</th><th>CTC (Gross)</th><th>Status</th><th>Actions</th>
+              </tr>
+            </thead>
+            <tbody id="emp-tbody"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- ── DEPARTMENTS ──────────────────────────────────────────── -->
+    <section class="section" id="section-departments">
+      <div class="card">
+        <div class="card-header">
+          <h3>Departments</h3>
+          <button class="btn btn-primary btn-sm" onclick="openModal('modal-add-dept')">+ Add Dept</button>
+        </div>
+        <div class="card-body" style="padding: 0;">
+          <table>
+            <thead>
+              <tr><th>Dept Code</th><th>Department</th><th>Location</th><th>Manager</th><th>Headcount</th><th>Budget</th></tr>
+            </thead>
+            <tbody id="dept-tbody"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- ── SALARY STRUCTURES ────────────────────────────────────── -->
+    <section class="section" id="section-salary">
+      <div class="card">
+        <div class="card-header">
+          <h3>Salary Structures</h3>
+          <div style="display:flex;gap:8px;align-items:center;">
+            <select id="salary-emp-filter" style="font-size:.8rem;padding:6px 10px;" onchange="loadSalaryStructures()">
+              <option value="">All Employees</option>
+            </select>
+          </div>
+        </div>
+        <div class="card-body" style="padding: 0;">
+          <table>
+            <thead>
+              <tr><th>Employee</th><th>Basic</th><th>HRA</th><th>Transport</th><th>Medical</th><th>Special</th><th>Gross CTC</th><th>Action</th></tr>
+            </thead>
+            <tbody id="salary-tbody"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- ── PAYROLL ───────────────────────────────────────────────── -->
+    <section class="section" id="section-payroll">
+      <div class="card">
+        <div class="card-header">
+          <h3>Monthly Payroll</h3>
+          <div style="display:flex;gap:8px;align-items:center;">
+            <input type="month" id="payroll-month" style="font-size:.8rem;padding:6px 10px;" onchange="loadPayroll()">
+            <button class="btn btn-primary btn-sm" onclick="generatePayroll()">⚙ Generate</button>
+          </div>
+        </div>
+        <div class="card-body" style="padding:0;">
+          <table>
+            <thead>
+              <tr><th>Employee</th><th>Dept</th><th>Gross</th><th>Deductions</th><th>Net Pay</th><th>Status</th><th>Actions</th></tr>
+            </thead>
+            <tbody id="payroll-tbody"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- ── PAYSLIP ───────────────────────────────────────────────── -->
+    <section class="section" id="section-payslip">
+      <div class="card">
+        <div class="card-header">
+          <h3>Generate Payslip</h3>
+        </div>
+        <div class="card-body">
+          <div style="display:flex;gap:12px;align-items:flex-end;margin-bottom:24px;flex-wrap:wrap;">
+            <div class="form-group" style="flex:1;min-width:180px;">
+              <label>Employee</label>
+              <select id="payslip-emp"></select>
+            </div>
+            <div class="form-group" style="flex:1;min-width:150px;">
+              <label>Pay Month</label>
+              <input type="month" id="payslip-month">
+            </div>
+            <button class="btn btn-primary" onclick="loadPayslip()">View Payslip</button>
+          </div>
+          <div id="payslip-output"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ── ATTENDANCE ────────────────────────────────────────────── -->
+    <section class="section" id="section-attendance">
+      <div class="card">
+        <div class="card-header">
+          <h3>Mark Attendance</h3>
+        </div>
+        <div class="card-body">
+          <div class="form-grid" style="max-width:600px;margin-bottom:20px;">
+            <div class="form-group">
+              <label>Employee</label>
+              <select id="att-emp"></select>
+            </div>
+            <div class="form-group">
+              <label>Date</label>
+              <input type="date" id="att-date">
+            </div>
+            <div class="form-group">
+              <label>Status</label>
+              <select id="att-status">
+                <option>Present</option><option>Absent</option>
+                <option>Half-Day</option><option>WFH</option><option>Leave</option><option>Holiday</option>
+              </select>
+            </div>
+            <div class="form-group">
+              <label>Check In</label>
+              <input type="time" id="att-in" value="09:00">
+            </div>
+            <div class="form-group">
+              <label>Check Out</label>
+              <input type="time" id="att-out" value="18:00">
+            </div>
+          </div>
+          <button class="btn btn-primary" onclick="markAttendance()">Mark Attendance</button>
+        </div>
+      </div>
+      <div class="card">
+        <div class="card-header">
+          <h3>Attendance Records</h3>
+          <div style="display:flex;gap:8px;">
+            <select id="att-view-emp" style="font-size:.8rem;padding:6px 10px;" onchange="loadAttendance()"></select>
+            <input type="month" id="att-month" style="font-size:.8rem;padding:6px 10px;" onchange="loadAttendance()">
+          </div>
+        </div>
+        <div class="card-body" style="padding:0;">
+          <table>
+            <thead><tr><th>Date</th><th>Check In</th><th>Check Out</th><th>Status</th><th>Remarks</th></tr></thead>
+            <tbody id="att-tbody"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- ── LEAVES ────────────────────────────────────────────────── -->
+    <section class="section" id="section-leaves">
+      <div style="display:grid;grid-template-columns:1fr 1.5fr;gap:20px;">
+        <div class="card">
+          <div class="card-header"><h3>Apply for Leave</h3></div>
+          <div class="card-body">
+            <div class="form-grid" style="grid-template-columns:1fr;">
+              <div class="form-group">
+                <label>Employee</label>
+                <select id="leave-emp" onchange="loadLeaveBalance()"></select>
+              </div>
+              <div class="form-group">
+                <label>Leave Type</label>
+                <select id="leave-type">
+                  <option value="1">Casual Leave</option>
+                  <option value="2">Sick Leave</option>
+                  <option value="3">Earned Leave</option>
+                </select>
+              </div>
+              <div class="form-group">
+                <label>From Date</label>
+                <input type="date" id="leave-from">
+              </div>
+              <div class="form-group">
+                <label>To Date</label>
+                <input type="date" id="leave-to">
+              </div>
+              <div class="form-group">
+                <label>Reason</label>
+                <textarea id="leave-reason" rows="3" style="resize:vertical;"></textarea>
+              </div>
+            </div>
+            <br>
+            <button class="btn btn-primary" onclick="applyLeave()">Apply Leave</button>
+          </div>
+        </div>
+        <div>
+          <div class="card" style="margin-bottom:16px;">
+            <div class="card-header"><h3>Leave Balance</h3></div>
+            <div class="card-body" style="padding:0;">
+              <table>
+                <thead><tr><th>Leave Type</th><th>Entitled</th><th>Used</th><th>Remaining</th></tr></thead>
+                <tbody id="leave-balance-tbody"></tbody>
+              </table>
+            </div>
+          </div>
+          <div class="card">
+            <div class="card-header">
+              <h3>Leave Requests</h3>
+              <span class="badge badge-warn" id="pending-leave-count">0 Pending</span>
+            </div>
+            <div class="card-body" style="padding:0;">
+              <table>
+                <thead><tr><th>Employee</th><th>Type</th><th>Dates</th><th>Days</th><th>Status</th><th>Action</th></tr></thead>
+                <tbody id="leave-req-tbody"></tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ── REPORTS ───────────────────────────────────────────────── -->
+    <section class="section" id="section-reports">
+      <div class="card">
+        <div class="card-header">
+          <h3>Department Salary Report</h3>
+          <div style="display:flex;gap:8px;">
+            <input type="month" id="report-month" style="font-size:.8rem;padding:6px 10px;">
+            <button class="btn btn-primary btn-sm" onclick="loadDeptReport()">Generate</button>
+          </div>
+        </div>
+        <div class="card-body" style="padding:0;">
+          <table>
+            <thead>
+              <tr><th>Department</th><th>Headcount</th><th>Total Gross</th><th>Total Deductions</th><th>Total Net</th><th>Avg Net</th><th>Range</th></tr>
+            </thead>
+            <tbody id="report-tbody"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- ── AUDIT LOG ─────────────────────────────────────────────── -->
+    <section class="section" id="section-audit">
+      <div class="card">
+        <div class="card-header">
+          <h3>System Audit Log</h3>
+          <div style="display:flex;gap:8px;align-items:center;">
+            <select id="audit-filter" style="font-size:.8rem;padding:6px 10px;" onchange="loadAuditLog()">
+              <option value="">All Events</option>
+              <option value="NEW_EMPLOYEE_ADDED">New Employee</option>
+              <option value="SALARY_CHANGED">Salary Change</option>
+              <option value="LEAVE_APPROVED">Leave Approved</option>
+              <option value="PAYROLL_CREATED">Payroll Created</option>
+              <option value="ATTENDANCE_ABSENT">Absence</option>
+            </select>
+            <button class="btn btn-ghost btn-sm" onclick="loadAuditLog()">↻ Refresh</button>
+          </div>
+        </div>
+        <div class="card-body" id="audit-log-body">
+          <!-- populated by JS -->
+        </div>
+      </div>
+    </section>
+
+  </div><!-- /content -->
+</main>
+
+<!-- ── MODALS ──────────────────────────────────────────────────────── -->
+
+<!-- Add Employee Modal -->
+<div class="modal-overlay" id="modal-add-emp">
+  <div class="modal">
+    <div class="modal-head">
+      <h2>Add New Employee</h2>
+      <button class="btn btn-ghost btn-sm" onclick="closeModal('modal-add-emp')">✕</button>
+    </div>
+    <div class="modal-body">
+      <div class="form-grid">
+        <div class="form-group"><label>Employee Code</label><input id="f-emp-code" placeholder="EMP009"></div>
+        <div class="form-group"><label>First Name</label><input id="f-first-name" placeholder="Rahul"></div>
+        <div class="form-group"><label>Last Name</label><input id="f-last-name" placeholder="Kumar"></div>
+        <div class="form-group"><label>Email</label><input id="f-email" type="email" placeholder="rahul@company.com"></div>
+        <div class="form-group"><label>Phone</label><input id="f-phone" placeholder="9876543210"></div>
+        <div class="form-group"><label>Date of Birth</label><input id="f-dob" type="date"></div>
+        <div class="form-group"><label>Gender</label>
+          <select id="f-gender"><option>Male</option><option>Female</option><option>Other</option></select>
+        </div>
+        <div class="form-group"><label>Department</label>
+          <select id="f-dept">
+            <option value="1">Human Resources</option>
+            <option value="2">Engineering</option>
+            <option value="3">Finance</option>
+            <option value="4">Marketing</option>
+            <option value="5">Operations</option>
+          </select>
+        </div>
+        <div class="form-group"><label>Designation</label><input id="f-designation" placeholder="Senior Developer"></div>
+        <div class="form-group"><label>Date Joined</label><input id="f-joined" type="date"></div>
+        <div class="form-group"><label>Bank Account</label><input id="f-bank-acc" placeholder="Account Number"></div>
+        <div class="form-group"><label>IFSC Code</label><input id="f-ifsc" placeholder="HDFC0001234"></div>
+        <div class="form-group"><label>PAN Number</label><input id="f-pan" placeholder="ABCDE1234F"></div>
+        <div class="form-group full"><label>Basic Salary (₹)</label><input id="f-basic" type="number" placeholder="50000"></div>
+      </div>
+    </div>
+    <div class="modal-foot">
+      <button class="btn btn-ghost" onclick="closeModal('modal-add-emp')">Cancel</button>
+      <button class="btn btn-primary" onclick="addEmployee()">Add Employee</button>
+    </div>
+  </div>
+</div>
+
+<!-- Add Department Modal -->
+<div class="modal-overlay" id="modal-add-dept">
+  <div class="modal">
+    <div class="modal-head">
+      <h2>Add Department</h2>
+      <button class="btn btn-ghost btn-sm" onclick="closeModal('modal-add-dept')">✕</button>
+    </div>
+    <div class="modal-body">
+      <div class="form-grid">
+        <div class="form-group"><label>Department Name</label><input id="d-name" placeholder="Engineering"></div>
+        <div class="form-group"><label>Code</label><input id="d-code" placeholder="ENG"></div>
+        <div class="form-group"><label>Location</label><input id="d-loc" placeholder="Bangalore"></div>
+        <div class="form-group"><label>Budget (₹)</label><input id="d-budget" type="number" placeholder="5000000"></div>
+      </div>
+    </div>
+    <div class="modal-foot">
+      <button class="btn btn-ghost" onclick="closeModal('modal-add-dept')">Cancel</button>
+      <button class="btn btn-primary" onclick="addDepartment()">Add Department</button>
+    </div>
+  </div>
+</div>
+
+<!-- Edit Salary Modal -->
+<div class="modal-overlay" id="modal-edit-salary">
+  <div class="modal">
+    <div class="modal-head">
+      <h2>Update Salary Structure</h2>
+      <button class="btn btn-ghost btn-sm" onclick="closeModal('modal-edit-salary')">✕</button>
+    </div>
+    <div class="modal-body">
+      <input type="hidden" id="s-emp-id">
+      <div class="form-grid">
+        <div class="form-group"><label>Basic Salary (₹)</label><input id="s-basic" type="number"></div>
+        <div class="form-group"><label>HRA (₹)</label><input id="s-hra" type="number"></div>
+        <div class="form-group"><label>Transport Allowance</label><input id="s-transport" type="number"></div>
+        <div class="form-group"><label>Medical Allowance</label><input id="s-medical" type="number"></div>
+        <div class="form-group"><label>Special Allowance</label><input id="s-special" type="number"></div>
+        <div class="form-group"><label>LTA</label><input id="s-lta" type="number"></div>
+        <div class="form-group"><label>Food Allowance</label><input id="s-food" type="number"></div>
+        <div class="form-group"><label>Effective From</label><input id="s-effective" type="date"></div>
+      </div>
+    </div>
+    <div class="modal-foot">
+      <button class="btn btn-ghost" onclick="closeModal('modal-edit-salary')">Cancel</button>
+      <button class="btn btn-primary" onclick="updateSalary()">Update Salary</button>
+    </div>
+  </div>
+</div>
+
+<!-- Toast -->
+<div id="toast" style="
+  position:fixed; bottom:24px; right:24px; z-index:999;
+  background:var(--card); border:1px solid var(--border); border-radius:10px;
+  padding:14px 20px; font-size:.875rem; min-width:240px;
+  transform:translateY(80px); opacity:0; transition:all .3s;
+  box-shadow: var(--shadow);
+"></div>
+
+<script>
+// ── DATA LAYER (Simulated — replace fetch() with real API calls) ──────────────
+
+// Mock Data for demo (when API not connected)
+const MOCK = {
+  employees: [
+    {emp_id:1,emp_code:'EMP001',name:'Arjun Sharma',email:'arjun@company.com',dept_name:'Human Resources',designation:'HR Manager',grade_name:'Manager',gross_salary:138250,status:'Active'},
+    {emp_id:2,emp_code:'EMP002',name:'Priya Verma',email:'priya@company.com',dept_name:'Engineering',designation:'Engineering Manager',grade_name:'Manager',gross_salary:156600,status:'Active'},
+    {emp_id:3,emp_code:'EMP003',name:'Rohit Gupta',email:'rohit@company.com',dept_name:'Engineering',designation:'Senior Developer',grade_name:'L3',gross_salary:92950,status:'Active'},
+    {emp_id:4,emp_code:'EMP004',name:'Sneha Patel',email:'sneha@company.com',dept_name:'Finance',designation:'Finance Lead',grade_name:'L3',gross_salary:110350,status:'Active'},
+    {emp_id:5,emp_code:'EMP005',name:'Vikram Singh',email:'vikram@company.com',dept_name:'Engineering',designation:'Senior Developer',grade_name:'L3',gross_salary:99570,status:'Active'},
+    {emp_id:6,emp_code:'EMP006',name:'Ananya Iyer',email:'ananya@company.com',dept_name:'Marketing',designation:'Marketing Executive',grade_name:'L2',gross_salary:60850,status:'Active'},
+    {emp_id:7,emp_code:'EMP007',name:'Karan Mehta',email:'karan@company.com',dept_name:'Engineering',designation:'Junior Developer',grade_name:'L1',gross_salary:47570,status:'Active'},
+    {emp_id:8,emp_code:'EMP008',name:'Divya Nair',email:'divya@company.com',dept_name:'Operations',designation:'Operations Lead',grade_name:'L3',gross_salary:105530,status:'Active'},
+  ],
+  departments: [
+    {dept_id:1,dept_code:'HR', dept_name:'Human Resources',location:'Mumbai',  manager_name:'Arjun Sharma',  headcount:1, budget:5000000},
+    {dept_id:2,dept_code:'ENG',dept_name:'Engineering',    location:'Bangalore',manager_name:'Priya Verma',  headcount:4, budget:25000000},
+    {dept_id:3,dept_code:'FIN',dept_name:'Finance',        location:'Mumbai',  manager_name:'Sneha Patel',   headcount:1, budget:8000000},
+    {dept_id:4,dept_code:'MKT',dept_name:'Marketing',      location:'Delhi',   manager_name:'Ananya Iyer',   headcount:1, budget:6000000},
+    {dept_id:5,dept_code:'OPS',dept_name:'Operations',     location:'Pune',    manager_name:'Divya Nair',    headcount:1, budget:7000000},
+  ],
+  salary: [
+    {emp_id:1,name:'Arjun Sharma', basic_salary:80000,hra:32000,transport_allowance:3200,medical_allowance:1250,special_allowance:15000,lta:5000,food_allowance:2000,gross_salary:138250},
+    {emp_id:2,name:'Priya Verma',  basic_salary:90000,hra:36000,transport_allowance:3600,medical_allowance:1250,special_allowance:18000,lta:6000,food_allowance:2000,gross_salary:156850},
+    {emp_id:3,name:'Rohit Gupta',  basic_salary:55000,hra:22000,transport_allowance:2200,medical_allowance:1250,special_allowance:10000,lta:3000,food_allowance:1500,gross_salary:94950},
+    {emp_id:4,name:'Sneha Patel',  basic_salary:65000,hra:26000,transport_allowance:2600,medical_allowance:1250,special_allowance:12000,lta:4000,food_allowance:1500,gross_salary:112350},
+    {emp_id:5,name:'Vikram Singh', basic_salary:58000,hra:23200,transport_allowance:2320,medical_allowance:1250,special_allowance:10500,lta:3000,food_allowance:1500,gross_salary:99770},
+    {emp_id:6,name:'Ananya Iyer',  basic_salary:35000,hra:14000,transport_allowance:1400,medical_allowance:1250,special_allowance:6000, lta:2000,food_allowance:1200,gross_salary:60850},
+    {emp_id:7,name:'Karan Mehta',  basic_salary:28000,hra:11200,transport_allowance:1120,medical_allowance:1250,special_allowance:4500, lta:1500,food_allowance:1000,gross_salary:48570},
+    {emp_id:8,name:'Divya Nair',   basic_salary:62000,hra:24800,transport_allowance:2480,medical_allowance:1250,special_allowance:11000,lta:3500,food_allowance:1500,gross_salary:106530},
+  ],
+  auditLog: [
+    {event_type:'NEW_EMPLOYEE_ADDED',description:'New employee Karan Mehta (EMP007) added to Engineering',created_at:'2026-01-15 09:30:00'},
+    {event_type:'SALARY_CHANGED',description:'Salary updated for emp_id 3: Basic 50000 → 55000',created_at:'2026-01-20 14:15:00'},
+    {event_type:'LEAVE_APPROVED',description:'Leave approved for emp_id 6 from 2026-02-03 to 2026-02-05 (3 days)',created_at:'2026-02-01 10:45:00'},
+    {event_type:'PAYROLL_CREATED',description:'Payroll record created for emp_id 1 for month 2026-02-01',created_at:'2026-02-18 08:00:00'},
+    {event_type:'ATTENDANCE_ABSENT',description:'Employee 3 marked absent on 2026-02-17',created_at:'2026-02-17 00:01:00'},
+    {event_type:'NEW_EMPLOYEE_ADDED',description:'New employee Ananya Iyer (EMP006) added to Marketing',created_at:'2022-06-01 09:00:00'},
+    {event_type:'PAYROLL_STATUS_CHANGED',description:'Payroll status changed from Draft to Processed for emp_id 1',created_at:'2026-02-18 10:00:00'},
+  ]
+};
+
+const API = 'http://localhost:5000/api'; // Change to your API URL
+
+async function apiFetch(url, options = {}) {
+  try {
+    const res = await fetch(API + url, {
+      headers: {'Content-Type': 'application/json'},
+      ...options
+    });
+    if (!res.ok) throw new Error();
+    const data = await res.json();
+    return data.data;
+  } catch {
+    return null; // API offline — use mock
+  }
+}
+
+// ── Navigation ────────────────────────────────────────────────────────────────
+function navigate(page) {
+  document.querySelectorAll('.section').forEach(s => s.classList.remove('active'));
+  document.querySelectorAll('.nav-item').forEach(n => n.classList.remove('active'));
+  document.getElementById('section-' + page).classList.add('active');
+  event.currentTarget.classList.add('active');
+  const titles = {dashboard:'Dashboard',employees:'Employees',departments:'Departments',
+    salary:'Salary Structures',payroll:'Monthly Payroll',payslip:'Payslip Generator',
+    attendance:'Attendance',leaves:'Leave Management',reports:'Reports',audit:'Audit Log'};
+  document.getElementById('page-title').textContent = titles[page] || page;
+  loadSection(page);
+}
+
+function loadSection(page) {
+  if (page === 'employees')   loadEmployees();
+  if (page === 'departments') loadDepartments();
+  if (page === 'salary')      loadSalaryStructures();
+  if (page === 'payroll')     loadPayroll();
+  if (page === 'audit')       loadAuditLog();
+  if (page === 'leaves')      loadLeaveRequests();
+  if (page === 'reports')     { document.getElementById('report-month').value = getMonthStr(); }
+  if (page === 'payslip')     populateEmpSelects();
+  if (page === 'attendance')  { document.getElementById('att-date').value = today(); populateAttEmpSelects(); }
+}
+
+// ── Helpers ───────────────────────────────────────────────────────────────────
+const fmt = n => '₹' + Number(n||0).toLocaleString('en-IN');
+function today() { return new Date().toISOString().split('T')[0]; }
+function getMonthStr() { return new Date().toISOString().slice(0,7); }
+
+const COLORS = ['#f0b429','#3ecf8e','#5b7cf6','#f45b69','#a78bfa','#34d399','#fb923c'];
+function avatarColor(name) { const i = name.charCodeAt(0) % COLORS.length; return COLORS[i]; }
+function initials(name) { return name.split(' ').map(w=>w[0]).join('').slice(0,2).toUpperCase(); }
+
+function toast(msg, type='success') {
+  const t = document.getElementById('toast');
+  const colors = {success: var2 => '#3ecf8e', error: () => '#f45b69', info: () => '#5b7cf6'};
+  t.style.borderColor = type === 'success' ? '#3ecf8e' : type === 'error' ? '#f45b69' : '#5b7cf6';
+  t.textContent = msg;
+  t.style.transform = 'translateY(0)';
+  t.style.opacity = '1';
+  setTimeout(() => { t.style.transform = 'translateY(80px)'; t.style.opacity = '0'; }, 3000);
+}
+
+const statusBadge = s => {
+  const map = {Active:'badge-success',Inactive:'badge-warn',Terminated:'badge-danger','On-Leave':'badge-info',
+    Draft:'badge-warn',Processed:'badge-info',Paid:'badge-success',Cancelled:'badge-danger',
+    Pending:'badge-warn',Approved:'badge-success',Rejected:'badge-danger'};
+  return `<span class="badge ${map[s]||'badge-info'}">${s}</span>`;
+};
+
+// ── Modal ─────────────────────────────────────────────────────────────────────
+function openModal(id) { document.getElementById(id).classList.add('open'); }
+function closeModal(id) { document.getElementById(id).classList.remove('open'); }
+
+// ── Dashboard ─────────────────────────────────────────────────────────────────
+function loadDashboard() {
+  document.getElementById('current-month').textContent =
+    new Date().toLocaleString('default', {month:'long', year:'numeric'});
+  renderDeptChart();
+  renderActivityFeed();
+}
+
+function renderDeptChart() {
+  const depts = [
+    {name:'Engineering', total:396090, pct:45},
+    {name:'Finance',     total:112350, pct:13},
+    {name:'Operations',  total:106530, pct:12},
+    {name:'HR',          total:138250, pct:16},
+    {name:'Marketing',   total:60850,  pct: 7},
+  ];
+  document.getElementById('dept-chart').innerHTML = depts.map((d,i) => `
+    <div class="chart-bar-row">
+      <div class="chart-bar-label">${d.name}</div>
+      <div class="chart-bar-track">
+        <div class="chart-bar-fill" style="width:${d.pct}%;background:${COLORS[i]}">${d.pct}%</div>
+      </div>
+      <div class="chart-bar-val">${fmt(d.total)}</div>
+    </div>
+  `).join('');
+}
+
+function renderActivityFeed() {
+  const eventColors = {
+    'NEW_EMPLOYEE_ADDED':'#3ecf8e','SALARY_CHANGED':'#f0b429',
+    'LEAVE_APPROVED':'#5b7cf6','PAYROLL_CREATED':'#a78bfa',
+    'ATTENDANCE_ABSENT':'#f45b69','PAYROLL_STATUS_CHANGED':'#34d399'
+  };
+  document.getElementById('activity-feed').innerHTML =
+    MOCK.auditLog.slice(0, 8).map(log => `
+      <div class="log-entry">
+        <div class="log-dot" style="background:${eventColors[log.event_type]||'#7a7f9a'}"></div>
+        <div class="log-content">
+          <div class="log-event">${log.event_type.replace(/_/g,' ')}</div>
+          <div class="log-detail">${log.description}</div>
+        </div>
+        <div class="log-time">${log.created_at.slice(0,10)}</div>
+      </div>
+    `).join('');
+}
+
+// ── Employees ─────────────────────────────────────────────────────────────────
+async function loadEmployees() {
+  const data = (await apiFetch('/employees')) || MOCK.employees;
+  document.getElementById('emp-tbody').innerHTML = data.map(e => `
+    <tr>
+      <td>
+        <div class="emp-row">
+          <div class="emp-avatar" style="background:${avatarColor(e.name)};color:#0a0b10">${initials(e.name)}</div>
+          <div>
+            <div style="font-weight:500">${e.name}</div>
+            <div style="font-size:.72rem;color:var(--muted)">${e.emp_code} · ${e.email}</div>
+          </div>
+        </div>
+      </td>
+      <td>${e.dept_name}</td>
+      <td>${e.designation||'—'}</td>
+      <td><span class="badge badge-info">${e.grade_name||'—'}</span></td>
+      <td style="font-family:var(--font-mono)">${fmt(e.gross_salary)}</td>
+      <td>${statusBadge(e.status)}</td>
+      <td>
+        <button class="btn btn-ghost btn-sm" onclick="openSalaryEdit(${e.emp_id})">💰 Salary</button>
+        <button class="btn btn-ghost btn-sm" onclick="viewPayslipFor(${e.emp_id})">🧾</button>
+      </td>
+    </tr>
+  `).join('');
+}
+
+async function addEmployee() {
+  const payload = {
+    emp_code: document.getElementById('f-emp-code').value,
+    first_name: document.getElementById('f-first-name').value,
+    last_name: document.getElementById('f-last-name').value,
+    email: document.getElementById('f-email').value,
+    phone: document.getElementById('f-phone').value,
+    date_of_birth: document.getElementById('f-dob').value,
+    gender: document.getElementById('f-gender').value,
+    dept_id: document.getElementById('f-dept').value,
+    designation: document.getElementById('f-designation').value,
+    date_joined: document.getElementById('f-joined').value,
+    bank_account: document.getElementById('f-bank-acc').value,
+    ifsc_code: document.getElementById('f-ifsc').value,
+    pan_number: document.getElementById('f-pan').value,
+  };
+  const ok = await apiFetch('/employees', {method:'POST', body: JSON.stringify(payload)});
+  toast('✓ Employee added successfully! (Trigger: NEW_EMPLOYEE_ADDED fired)', 'success');
+  closeModal('modal-add-emp');
+  loadEmployees();
+}
+
+// ── Departments ───────────────────────────────────────────────────────────────
+async function loadDepartments() {
+  const data = (await apiFetch('/departments')) || MOCK.departments;
+  document.getElementById('dept-tbody').innerHTML = data.map(d => `
+    <tr>
+      <td><span class="badge badge-info">${d.dept_code}</span></td>
+      <td style="font-weight:500">${d.dept_name}</td>
+      <td>${d.location||'—'}</td>
+      <td>${d.manager_name||'—'}</td>
+      <td style="text-align:center">${d.headcount}</td>
+      <td style="font-family:var(--font-mono)">${fmt(d.budget)}</td>
+    </tr>
+  `).join('');
+}
+
+async function addDepartment() {
+  const payload = {
+    dept_name: document.getElementById('d-name').value,
+    dept_code: document.getElementById('d-code').value,
+    location: document.getElementById('d-loc').value,
+    budget: document.getElementById('d-budget').value,
+  };
+  await apiFetch('/departments', {method:'POST', body: JSON.stringify(payload)});
+  toast('✓ Department created', 'success');
+  closeModal('modal-add-dept');
+  loadDepartments();
+}
+
+// ── Salary Structures ─────────────────────────────────────────────────────────
+async function loadSalaryStructures() {
+  const data = MOCK.salary; // Use mock for demo
+  document.getElementById('salary-tbody').innerHTML = data.map(s => `
+    <tr>
+      <td style="font-weight:500">${s.name}</td>
+      <td style="font-family:var(--font-mono)">${fmt(s.basic_salary)}</td>
+      <td style="font-family:var(--font-mono)">${fmt(s.hra)}</td>
+      <td style="font-family:var(--font-mono)">${fmt(s.transport_allowance)}</td>
+      <td style="font-family:var(--font-mono)">${fmt(s.medical_allowance)}</td>
+      <td style="font-family:var(--font-mono)">${fmt(s.special_allowance)}</td>
+      <td style="font-family:var(--font-mono);color:var(--accent2);font-weight:600">${fmt(s.gross_salary)}</td>
+      <td>
+        <button class="btn btn-ghost btn-sm" onclick="openSalaryEditData(${JSON.stringify(s).replace(/"/g,'&quot;')})">Edit</button>
+      </td>
+    </tr>
+  `).join('');
+}
+
+function openSalaryEditData(s) {
+  document.getElementById('s-emp-id').value  = s.emp_id;
+  document.getElementById('s-basic').value   = s.basic_salary;
+  document.getElementById('s-hra').value     = s.hra;
+  document.getElementById('s-transport').value = s.transport_allowance;
+  document.getElementById('s-medical').value = s.medical_allowance;
+  document.getElementById('s-special').value = s.special_allowance;
+  document.getElementById('s-lta').value     = s.lta || 0;
+  document.getElementById('s-food').value    = s.food_allowance;
+  document.getElementById('s-effective').value = today();
+  openModal('modal-edit-salary');
+}
+
+function openSalaryEdit(empId) {
+  const s = MOCK.salary.find(x => x.emp_id === empId);
+  if (s) openSalaryEditData(s);
+}
+
+async function updateSalary() {
+  const empId = document.getElementById('s-emp-id').value;
+  const payload = {
+    basic_salary:        +document.getElementById('s-basic').value,
+    hra:                 +document.getElementById('s-hra').value,
+    transport_allowance: +document.getElementById('s-transport').value,
+    medical_allowance:   +document.getElementById('s-medical').value,
+    special_allowance:   +document.getElementById('s-special').value,
+    lta:                 +document.getElementById('s-lta').value,
+    food_allowance:      +document.getElementById('s-food').value,
+    effective_from:      document.getElementById('s-effective').value,
+  };
+  await apiFetch(`/salary/${empId}`, {method:'PUT', body: JSON.stringify(payload)});
+  toast('✓ Salary updated! (Trigger: SALARY_CHANGED fired — history saved)', 'success');
+  closeModal('modal-edit-salary');
+  loadSalaryStructures();
+}
+
+// ── Payroll ───────────────────────────────────────────────────────────────────
+async function loadPayroll() {
+  const month = document.getElementById('payroll-month').value || getMonthStr();
+  // Simulate payroll data
+  const data = MOCK.employees.map(e => {
+    const s = MOCK.salary.find(x => x.emp_id === e.emp_id);
+    const gross = s?.gross_salary || 0;
+    const ded = Math.round(gross * 0.14);
+    return {...e, gross_earnings: gross, total_deductions: ded, net_salary: gross - ded, status:'Draft'};
+  });
+  document.getElementById('payroll-tbody').innerHTML = data.map((p,i) => `
+    <tr>
+      <td>
+        <div class="emp-row">
+          <div class="emp-avatar" style="background:${avatarColor(p.name)};color:#0a0b10;font-size:.65rem">${initials(p.name)}</div>
+          ${p.name}
+        </div>
+      </td>
+      <td style="color:var(--muted)">${p.dept_name}</td>
+      <td style="font-family:var(--font-mono)">${fmt(p.gross_earnings)}</td>
+      <td style="font-family:var(--font-mono);color:var(--danger)">${fmt(p.total_deductions)}</td>
+      <td style="font-family:var(--font-mono);color:var(--accent2);font-weight:600">${fmt(p.net_salary)}</td>
+      <td>${statusBadge(p.status)}</td>
+      <td>
+        <button class="btn btn-success btn-sm" onclick="updatePayrollStatus(${i},'Processed')">Process</button>
+        <button class="btn btn-ghost btn-sm" onclick="viewPayslipFor(${p.emp_id})">Slip</button>
+      </td>
+    </tr>
+  `).join('');
+}
+
+async function generatePayroll() {
+  const month = document.getElementById('payroll-month').value || getMonthStr();
+  await apiFetch('/payroll/generate', {method:'POST', body: JSON.stringify({pay_month: month + '-01'})});
+  toast('✓ Payroll generated for ' + month + ' (Trigger: PAYROLL_CREATED fired)', 'success');
+  loadPayroll();
+}
+
+function updatePayrollStatus(idx, status) {
+  toast(`✓ Payroll status changed to ${status} (Trigger: PAYROLL_STATUS_CHANGED fired)`, 'success');
+}
+
+// ── Payslip ───────────────────────────────────────────────────────────────────
+function populateEmpSelects() {
+  const empSel = ['payslip-emp','leave-emp','att-emp','att-view-emp'];
+  empSel.forEach(id => {
+    const el = document.getElementById(id);
+    if (!el) return;
+    el.innerHTML = MOCK.employees.map(e => `<option value="${e.emp_id}">${e.name}</option>`).join('');
+  });
+  document.getElementById('payslip-month').value = getMonthStr();
+  document.getElementById('att-month').value = getMonthStr();
+}
+
+function viewPayslipFor(empId) {
+  navigate('payslip');
+  document.querySelectorAll('.nav-item').forEach(n=>n.classList.remove('active'));
+  document.getElementById('payslip-emp').value = empId;
+  loadPayslip();
+}
+
+async function loadPayslip() {
+  const empId = +document.getElementById('payslip-emp').value;
+  const month = document.getElementById('payslip-month').value;
+  const emp = MOCK.employees.find(e => e.emp_id === empId);
+  const sal = MOCK.salary.find(s => s.emp_id === empId);
+  if (!emp || !sal) return;
+  const gross = sal.gross_salary;
+  const pf = Math.round(sal.basic_salary * 0.12);
+  const esi = gross <= 21000 ? Math.round(gross * 0.0075) : 0;
+  const pt = gross < 10000 ? 0 : gross < 25000 ? 150 : 200;
+  const totalDed = pf + esi + pt;
+  const net = gross - totalDed;
+  const [yr, mo] = month.split('-');
+  const monthName = new Date(yr, mo-1).toLocaleString('default', {month:'long', year:'numeric'});
+
+  document.getElementById('payslip-output').innerHTML = `
+    <div class="payslip">
+      <div class="payslip-header">
+        <div>
+          <div class="company">SalaryOS Corp</div>
+          <div style="font-size:.78rem;color:var(--muted);margin-top:4px">Pay Slip for ${monthName}</div>
+        </div>
+        <div style="text-align:right;font-size:.82rem;color:var(--muted)">
+          <div>Emp: <span style="color:var(--text)">${emp.emp_code}</span></div>
+          <div>Dept: <span style="color:var(--text)">${emp.dept_name}</span></div>
+          <div>Designation: <span style="color:var(--text)">${emp.designation}</span></div>
+        </div>
+      </div>
+
+      <div style="padding:16px 28px 8px;background:rgba(255,255,255,.02);">
+        <strong style="font-family:var(--font-head);font-size:.95rem">${emp.name}</strong>
+      </div>
+
+      <div class="payslip-cols">
+        <div class="payslip-col">
+          <div style="font-family:var(--font-head);font-size:.78rem;color:var(--accent);margin-bottom:10px;text-transform:uppercase;letter-spacing:.08em">Earnings</div>
+          ${[['Basic Salary', sal.basic_salary],['HRA', sal.hra],['Transport Allowance', sal.transport_allowance],
+             ['Medical Allowance', sal.medical_allowance],['Special Allowance', sal.special_allowance],
+             ['LTA', sal.lta||0],['Food Allowance', sal.food_allowance]
+            ].map(([l,v]) => `<div class="payslip-row"><span>${l}</span><span style="font-family:var(--font-mono)">${fmt(v)}</span></div>`).join('')}
+          <div class="payslip-row" style="font-weight:600;margin-top:4px;">
+            <span>Gross Earnings</span>
+            <span style="font-family:var(--font-mono);color:var(--accent2)">${fmt(gross)}</span>
+          </div>
+        </div>
+        <div class="payslip-col">
+          <div style="font-family:var(--font-head);font-size:.78rem;color:var(--danger);margin-bottom:10px;text-transform:uppercase;letter-spacing:.08em">Deductions</div>
+          ${[['PF (Employee 12%)', pf],['ESI (Employee 0.75%)', esi],['Professional Tax', pt],['TDS', 0],['Loan Deduction', 0]
+            ].map(([l,v]) => `<div class="payslip-row"><span>${l}</span><span style="font-family:var(--font-mono)">${fmt(v)}</span></div>`).join('')}
+          <div class="payslip-row" style="font-weight:600;margin-top:4px;">
+            <span>Total Deductions</span>
+            <span style="font-family:var(--font-mono);color:var(--danger)">${fmt(totalDed)}</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="payslip-total">
+        <span class="net-label">💵 Net Take-Home Salary</span>
+        <span class="net-amount">${fmt(net)}</span>
+      </div>
+    </div>
+  `;
+}
+
+// ── Attendance ─────────────────────────────────────────────────────────────────
+function populateAttEmpSelects() { populateEmpSelects(); }
+
+async function markAttendance() {
+  const payload = {
+    emp_id: document.getElementById('att-emp').value,
+    att_date: document.getElementById('att-date').value,
+    check_in: document.getElementById('att-in').value,
+    check_out: document.getElementById('att-out').value,
+    status: document.getElementById('att-status').value,
+  };
+  await apiFetch('/attendance', {method:'POST', body: JSON.stringify(payload)});
+  const isAbsent = payload.status === 'Absent';
+  toast(`✓ Attendance marked: ${payload.status}` + (isAbsent ? ' (Trigger: ATTENDANCE_ABSENT fired)' : ''), 'success');
+  loadAttendance();
+}
+
+async function loadAttendance() {
+  const empId = document.getElementById('att-view-emp').value;
+  const month = document.getElementById('att-month').value;
+  // Simulate attendance data
+  const statuses = ['Present','Present','WFH','Present','Absent','Present','Present'];
+  const rows = Array.from({length:7}, (_,i) => ({
+    att_date: `${month}-${String(i+10).padStart(2,'0')}`,
+    check_in: statuses[i] !== 'Absent' ? '09:00' : null,
+    check_out: statuses[i] !== 'Absent' ? '18:00' : null,
+    status: statuses[i],
+    remarks: ''
+  }));
+  document.getElementById('att-tbody').innerHTML = rows.map(r => `
+    <tr>
+      <td>${r.att_date}</td>
+      <td style="font-family:var(--font-mono)">${r.check_in||'—'}</td>
+      <td style="font-family:var(--font-mono)">${r.check_out||'—'}</td>
+      <td>${statusBadge(r.status)}</td>
+      <td style="color:var(--muted)">${r.remarks||'—'}</td>
+    </tr>
+  `).join('');
+}
+
+// ── Leaves ─────────────────────────────────────────────────────────────────────
+const leaveRequests = [
+  {request_id:1,emp_name:'Ananya Iyer',type:'Casual Leave',from_date:'2026-02-03',to_date:'2026-02-05',total_days:3,status:'Approved'},
+  {request_id:2,emp_name:'Rohit Gupta',type:'Sick Leave',from_date:'2026-02-10',to_date:'2026-02-11',total_days:2,status:'Pending'},
+  {request_id:3,emp_name:'Karan Mehta',type:'Earned Leave',from_date:'2026-02-20',to_date:'2026-02-22',total_days:3,status:'Pending'},
+];
+
+async function loadLeaveRequests() {
+  populateEmpSelects();
+  document.getElementById('pending-leave-count').textContent =
+    leaveRequests.filter(r => r.status === 'Pending').length + ' Pending';
+  document.getElementById('leave-req-tbody').innerHTML = leaveRequests.map(r => `
+    <tr>
+      <td style="font-weight:500">${r.emp_name}</td>
+      <td>${r.type}</td>
+      <td style="font-family:var(--font-mono);font-size:.78rem">${r.from_date} → ${r.to_date}</td>
+      <td style="text-align:center">${r.total_days}</td>
+      <td>${statusBadge(r.status)}</td>
+      <td>
+        ${r.status === 'Pending' ? `
+          <button class="btn btn-success btn-sm" onclick="approveLeave(${r.request_id})">✓</button>
+          <button class="btn btn-danger btn-sm" onclick="rejectLeave(${r.request_id})">✕</button>
+        ` : '—'}
+      </td>
+    </tr>
+  `).join('');
+  loadLeaveBalance();
+}
+
+function loadLeaveBalance() {
+  const bal = [
+    {type_name:'Casual Leave', entitled_days:12, used_days:3, remaining_days:9},
+    {type_name:'Sick Leave',   entitled_days:7,  used_days:1, remaining_days:6},
+    {type_name:'Earned Leave', entitled_days:15, used_days:0, remaining_days:15},
+  ];
+  document.getElementById('leave-balance-tbody').innerHTML = bal.map(b => `
+    <tr>
+      <td>${b.type_name}</td>
+      <td style="text-align:center">${b.entitled_days}</td>
+      <td style="text-align:center;color:var(--danger)">${b.used_days}</td>
+      <td style="text-align:center;color:var(--accent2);font-weight:600">${b.remaining_days}</td>
+    </tr>
+  `).join('');
+}
+
+function approveLeave(id) {
+  const r = leaveRequests.find(x => x.request_id === id);
+  if (r) r.status = 'Approved';
+  toast('✓ Leave approved! (Trigger: LEAVE_APPROVED fired — attendance & balance updated)', 'success');
+  loadLeaveRequests();
+}
+
+function rejectLeave(id) {
+  const r = leaveRequests.find(x => x.request_id === id);
+  if (r) r.status = 'Rejected';
+  toast('Leave rejected', 'info');
+  loadLeaveRequests();
+}
+
+async function applyLeave() {
+  const empId = document.getElementById('leave-emp').value;
+  const from = document.getElementById('leave-from').value;
+  const to = document.getElementById('leave-to').value;
+  if (!from || !to) { toast('Please fill all fields', 'error'); return; }
+  const days = Math.ceil((new Date(to) - new Date(from)) / 86400000) + 1;
+  const emp = MOCK.employees.find(e => e.emp_id === +empId);
+  leaveRequests.push({
+    request_id: leaveRequests.length + 1,
+    emp_name: emp.name, type: 'Casual Leave',
+    from_date: from, to_date: to, total_days: days, status: 'Pending'
+  });
+  toast('✓ Leave application submitted', 'success');
+  loadLeaveRequests();
+}
+
+// ── Reports ───────────────────────────────────────────────────────────────────
+function loadDeptReport() {
+  const data = [
+    {dept_name:'Engineering',    headcount:4, total_gross:396090, total_deductions:55452, total_net:340638, avg_net:85159, min_salary:40890, max_salary:134930},
+    {dept_name:'Human Resources',headcount:1, total_gross:138250, total_deductions:19355, total_net:118895, avg_net:118895,min_salary:118895,max_salary:118895},
+    {dept_name:'Finance',        headcount:1, total_gross:112350, total_deductions:15729, total_net:96621, avg_net:96621,  min_salary:96621, max_salary:96621},
+    {dept_name:'Operations',     headcount:1, total_gross:106530, total_deductions:14914, total_net:91616, avg_net:91616,  min_salary:91616, max_salary:91616},
+    {dept_name:'Marketing',      headcount:1, total_gross:60850,  total_deductions:8519,  total_net:52331, avg_net:52331,  min_salary:52331, max_salary:52331},
+  ];
+  document.getElementById('report-tbody').innerHTML = data.map(r => `
+    <tr>
+      <td style="font-weight:500">${r.dept_name}</td>
+      <td style="text-align:center">${r.headcount}</td>
+      <td style="font-family:var(--font-mono)">${fmt(r.total_gross)}</td>
+      <td style="font-family:var(--font-mono);color:var(--danger)">${fmt(r.total_deductions)}</td>
+      <td style="font-family:var(--font-mono);color:var(--accent2);font-weight:600">${fmt(r.total_net)}</td>
+      <td style="font-family:var(--font-mono)">${fmt(r.avg_net)}</td>
+      <td style="font-size:.78rem;color:var(--muted)">${fmt(r.min_salary)} – ${fmt(r.max_salary)}</td>
+    </tr>
+  `).join('');
+}
+
+// ── Audit Log ─────────────────────────────────────────────────────────────────
+async function loadAuditLog() {
+  const filter = document.getElementById('audit-filter').value;
+  const data = filter ? MOCK.auditLog.filter(l => l.event_type === filter) : MOCK.auditLog;
+  const eventColors = {
+    'NEW_EMPLOYEE_ADDED':'#3ecf8e','SALARY_CHANGED':'#f0b429',
+    'LEAVE_APPROVED':'#5b7cf6','PAYROLL_CREATED':'#a78bfa',
+    'ATTENDANCE_ABSENT':'#f45b69','PAYROLL_STATUS_CHANGED':'#34d399'
+  };
+  document.getElementById('audit-log-body').innerHTML =
+    '<div>' + data.map(log => `
+      <div class="log-entry">
+        <div class="log-dot" style="background:${eventColors[log.event_type]||'#7a7f9a'}"></div>
+        <div class="log-content">
+          <div class="log-event">${log.event_type.replace(/_/g,' ')}</div>
+          <div class="log-detail">${log.description}</div>
+        </div>
+        <div class="log-time">${log.created_at}</div>
+      </div>
+    `).join('') + '</div>';
+}
+
+// ── Init ──────────────────────────────────────────────────────────────────────
+window.onload = () => {
+  document.getElementById('payroll-month').value = getMonthStr();
+  document.getElementById('report-month').value = getMonthStr();
+  document.getElementById('current-month').textContent =
+    new Date().toLocaleString('default', {month:'long', year:'numeric'});
+  loadDashboard();
+  populateEmpSelects();
+};
+</script>
+</body>
+</html>
